@@ -34,11 +34,13 @@ android {
         }
     }
 
-    // Two apps from one source. Both keep the package name: the PhoneBox agent finds the app on the phone by it (its USB
-    // key provider, "dumpsys package", "am start"), so another name would cut the USB connection.
-    //   stock: the PhoneBox panel, versioned like the GitHub releases (the agent updates it).
-    //   dock:  PhoneDock. Its version is above any release, so the agent's phone-app update always finds it current and
-    //          never replaces it.
+    // Three apps from one source. The PhoneBox agent finds the app on the phone by its package name (its USB key
+    // provider, "dumpsys package", "am start"), so only the builds that keep it can use USB with the official agent.
+    //   stock:      the PhoneBox panel, versioned like the GitHub releases (the agent updates it).
+    //   dock:       PhoneDock for your own phone: the PhoneBox package name, so USB keeps working; it replaces the
+    //               PhoneBox app. Its version is above any release, so the agent's phone-app update never replaces it.
+    //   dockPublic: PhoneDock to share: its own package name, so it installs beside PhoneBox and never replaces it.
+    //               It connects over Wi-Fi (the agent's QR pairing); USB needs an agent that knows this name.
     flavorDimensions += "ui"
     productFlavors {
         create("stock") {
@@ -53,7 +55,17 @@ android {
             manifestPlaceholders["appLabel"] = "PhoneDock"
             buildConfigField("String", "PANEL_PAGE", "\"dock/index.html\"")
         }
+        create("dockPublic") {
+            dimension = "ui"
+            applicationId = "dev.sharmaronit.phonedock"
+            versionCode = 1
+            versionName = "1.0.0"
+            manifestPlaceholders["appLabel"] = "PhoneDock"
+            buildConfigField("String", "PANEL_PAGE", "\"dock/index.html\"")
+        }
     }
+    // the public build has the same icon as the private one
+    sourceSets["dockPublic"].res.srcDirs("src/dock/res")
 
     buildTypes {
         release {

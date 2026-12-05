@@ -663,6 +663,9 @@ function applyGitHub(g) {
   $('hx-prs').textContent = String((g.myPrs || []).length);
   $('hx-notes').textContent = g.notifications != null ? String(g.notifications) : '–';
   $('hx-gh').classList.toggle('alert', revs > 0);
+  const prs = (g.myPrs || []).length;
+  $('hx-revs-w').textContent = $('gh-revs-w').textContent = revs === 1 ? 'review' : 'reviews';
+  $('hx-prs-w').textContent = prs === 1 ? 'PR' : 'PRs';
   if (g.user) loadCalendar(g.user);
   $('gh-notes').textContent = g.notifications != null ? String(g.notifications) : '–';
   $('gh-revs').textContent = String((g.reviewRequests || []).length);
