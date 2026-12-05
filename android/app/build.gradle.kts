@@ -34,6 +34,27 @@ android {
         }
     }
 
+    // Two apps from one source. Both keep the package name: the PhoneBox agent finds the app on the phone by it (its USB
+    // key provider, "dumpsys package", "am start"), so another name would cut the USB connection.
+    //   stock: the PhoneBox panel, versioned like the GitHub releases (the agent updates it).
+    //   dock:  PhoneDock. Its version is above any release, so the agent's phone-app update always finds it current and
+    //          never replaces it.
+    flavorDimensions += "ui"
+    productFlavors {
+        create("stock") {
+            dimension = "ui"
+            manifestPlaceholders["appLabel"] = "PhoneBox"
+            buildConfigField("String", "PANEL_PAGE", "\"index.html\"")
+        }
+        create("dock") {
+            dimension = "ui"
+            versionCode = 9900
+            versionName = "99.0.0-phonedock"
+            manifestPlaceholders["appLabel"] = "PhoneDock"
+            buildConfigField("String", "PANEL_PAGE", "\"dock/index.html\"")
+        }
+    }
+
     buildTypes {
         release {
             isMinifyEnabled = false

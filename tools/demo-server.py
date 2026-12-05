@@ -8,6 +8,7 @@ webhook API, so curl can push values, notifications and page switches into the o
     python tools/demo-server.py [port]     # http://127.0.0.1:8790/          the landing page with the panel in a phone
                                            # http://127.0.0.1:8790/panel/    the panel (size the window to 780 x 360)
                                            # http://127.0.0.1:8790/settings/ the settings page and layout editor
+                                           # http://127.0.0.1:8790/dock/     PhoneDock: clock, media, PC stats, Claude
     curl -X POST http://127.0.0.1:8790/api/notify -d hello
     curl -X POST http://127.0.0.1:8790/api/push/temperature -d 21.5
     curl -X POST http://127.0.0.1:8790/api/goto/music
@@ -61,7 +62,7 @@ def webhook(method, path, body):
 
 
 TYPES = {'.html': 'text/html', '.js': 'text/javascript', '.css': 'text/css', '.json': 'application/json', '.svg': 'image/svg+xml',
-         '.png': 'image/png', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf'}
+         '.png': 'image/png', '.jpg': 'image/jpeg', '.ico': 'image/x-icon', '.woff2': 'font/woff2', '.ttf': 'font/ttf'}
 
 
 def static(path):
@@ -72,6 +73,13 @@ def static(path):
     if path == '/favicon.ico': return 'image/x-icon', (site.AGENT / 'phonebox.ico').read_bytes()
     if path in ('/panel/', '/panel/index.html'): return 'text/html', site.panel_html(relay=True).encode()
     if path in ('/settings/', '/settings/index.html'): return 'text/html', site.settings_html(relay=True).encode()
+    if path in ('/dock/', '/dock/index.html'): return 'text/html', site.dock_html(relay=True).encode()
+    if path.startswith('/fonts/'):  # PhoneDock's font, at the same ../fonts/ path as in the app
+        f = (site.WWW / 'fonts' / path[7:]).resolve()
+        if (site.WWW / 'fonts') in f.parents and f.is_file(): return TYPES.get(f.suffix, 'application/octet-stream'), f.read_bytes()
+    if path.startswith('/dock/'):
+        f = (site.WWW / 'dock' / path[6:]).resolve()
+        if (site.WWW / 'dock') in f.parents and f.is_file(): return TYPES.get(f.suffix, 'application/octet-stream'), f.read_bytes()
     if path.startswith('/panel/'):
         f = (site.WWW / path[7:]).resolve()
         if site.WWW in f.parents and f.is_file(): return TYPES.get(f.suffix, 'application/octet-stream'), f.read_bytes()
@@ -119,7 +127,7 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(411, 'application/json', b'{"error":"send the body with a Content-Length"}', {'Connection': 'close'})
         body = self.rfile.read(int(self.headers.get('Content-Length') or 0)) or None
         if path == '/demo/events': return self.events()
-        if path in ('/panel', '/settings'): return self.send(301, 'text/plain', b'', {'Location': path + '/'})
+        if path in ('/panel', '/settings', '/dock'): return self.send(301, 'text/plain', b'', {'Location': path + '/'})
         reply = webhook(self.command, path[len('/agent'):] if path.startswith('/agent/api/') else path, body)
         if reply is not None: return self.send(200, 'application/json', json.dumps(reply).encode())
         if path.startswith('/api/'):

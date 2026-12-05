@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- PhoneDock's launcher icon background (the stock app's is in values/themes.xml) -->
+    <color name="ic_bg">#101114</color>
+</resources>

@@ -10,6 +10,7 @@ import android.content.BroadcastReceiver
 import android.app.KeyguardManager
 import android.content.Intent
 import android.content.IntentFilter
+import android.net.Uri
 import android.content.res.Configuration
 import android.content.pm.ActivityInfo
 import android.content.pm.PackageManager
@@ -46,6 +47,7 @@ import android.webkit.WebResourceResponse
 import android.webkit.WebSettings
 import android.webkit.WebView
 import android.webkit.WebChromeClient
+import android.webkit.ValueCallback
 import android.webkit.WebViewClient
 import androidx.webkit.WebViewAssetLoader
 import androidx.webkit.WebViewCompat
@@ -67,6 +69,8 @@ import java.util.Locale
 class MainActivity : Activity(), SensorEventListener {
 
     private lateinit var web: WebView
+    /** The page's open file input (PhoneDock's wallpaper picker), answered from onActivityResult. */
+    private var fileCallback: ValueCallback<Array<Uri>>? = null
     /** False when Android could not start its WebView (#385): the activity then only shows why. */
     private val hasWeb get() = ::web.isInitialized
     private val panelLanguageTag = Regex("auto|[a-z]{2}(-[A-Za-z]{2,4})?")
@@ -506,12 +510,32 @@ class MainActivity : Activity(), SensorEventListener {
                     Log.e("PhoneBoxWeb", "${message.sourceId()}:${message.lineNumber()} ${message.message()}")
                 return true
             }
+
+            // PhoneDock's "Choose photo" for a wallpaper: the system picker, images only. The callback is always
+            // answered (null on cancel), or the page's file input never opens again.
+            override fun onShowFileChooser(view: WebView, callback: ValueCallback<Array<Uri>>, params: FileChooserParams): Boolean {
+                fileCallback?.onReceiveValue(null)
+                fileCallback = callback
+                val pick = Intent(Intent.ACTION_GET_CONTENT).addCategory(Intent.CATEGORY_OPENABLE).setType("image/*")
+                return try {
+                    @Suppress("DEPRECATION")
+                    startActivityForResult(Intent.createChooser(pick, null), FILE_CHOOSER_REQUEST)
+                    true
+                } catch (_: Exception) {
+                    fileCallback = null
+                    callback.onReceiveValue(null)
+                    true
+                }
+            }
         }
         web.webViewClient = object : WebViewClient() {
             override fun shouldInterceptRequest(view: WebView, request: WebResourceRequest): WebResourceResponse? {
                 val url = request.url
                 if (url.host == ASSET_HOST && url.path?.startsWith("/agent/") == true)
                     return if (fromPanel(request)) proxy(request) else FORBIDDEN()
+                // PhoneDock's GitHub page: the public contribution calendar, read from github.com here (pages can't, CORS)
+                if (url.host == ASSET_HOST && url.path?.startsWith("/ghcal/") == true)
+                    return if (request.method == "GET" && fromPanel(request)) githubCalendar(url.lastPathSegment) else FORBIDDEN()
                 // Require the panel header so sandboxed frames cannot probe installed apps through image loads.
                 if (url.host == ASSET_HOST && url.path?.startsWith("/phoneicons/") == true &&
                     (request.method != "GET" || !fromPanel(request))) return FORBIDDEN()
@@ -675,6 +699,24 @@ class MainActivity : Activity(), SensorEventListener {
     private fun fromPanel(req: WebResourceRequest): Boolean =
         req.requestHeaders.keys.any { it.equals(PANEL_HEADER, ignoreCase = true) } ||
             (req.method == "GET" && req.url.path in READ_ONLY_IMAGES)
+
+    /** github.com/users/<user>/contributions (public HTML: one cell per day), for a valid GitHub login only. */
+    private fun githubCalendar(user: String?): WebResourceResponse {
+        if (user == null || !Regex("^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$").matches(user)) return FORBIDDEN()
+        return try {
+            val c = java.net.URL("https://github.com/users/$user/contributions").openConnection() as java.net.HttpURLConnection
+            c.connectTimeout = 8000
+            c.readTimeout = 10000
+            c.setRequestProperty("User-Agent", "Mozilla/5.0 (Linux; Android) PhoneDock")
+            val code = c.responseCode
+            val body = if (code == 200) c.inputStream.use { it.readBytes() } else ByteArray(0)
+            c.disconnect()
+            WebResourceResponse("text/html", "utf-8", if (code == 200) 200 else 502, if (code == 200) "OK" else "Bad Gateway",
+                NO_STORE, java.io.ByteArrayInputStream(body))
+        } catch (_: Exception) {
+            WebResourceResponse("text/plain", "utf-8", 502, "Bad Gateway", NO_STORE, java.io.ByteArrayInputStream(ByteArray(0)))
+        }
+    }
 
     private fun proxy(req: WebResourceRequest): WebResourceResponse {
         val path = req.url.encodedPath!!.removePrefix("/agent")
@@ -859,6 +901,16 @@ class MainActivity : Activity(), SensorEventListener {
         sensors?.getDefaultSensor(Sensor.TYPE_PROXIMITY)?.let { sensors?.registerListener(this, it, SensorManager.SENSOR_DELAY_NORMAL) }
     }
 
+    @Deprecated("startActivityForResult keeps this working back to Android 5")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        @Suppress("DEPRECATION")
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != FILE_CHOOSER_REQUEST) return
+        val uri = if (resultCode == Activity.RESULT_OK) data?.data else null
+        fileCallback?.onReceiveValue(uri?.let { arrayOf(it) })
+        fileCallback = null
+    }
+
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
         if (requestCode == Dictation.PERMISSION_REQUEST)
@@ -983,7 +1035,7 @@ class MainActivity : Activity(), SensorEventListener {
         return "if(window.top===window){window.__phoneboxKey='$bridgeKey';window.__phoneboxLanguages=$languages;}"
     }
 
-    private fun loadPanel() = web.loadUrl("$PANEL_ORIGIN/assets/www/index.html")
+    private fun loadPanel() = web.loadUrl("$PANEL_ORIGIN/assets/www/$PANEL_PAGE")
 
     // The panel used to be served from https://$ASSET_HOST. Its localStorage (the settings kept for an offline start,
     // counters, timers, checklists) belongs to that origin, so it is copied over once, before the panel first starts on
@@ -1376,6 +1428,11 @@ class MainActivity : Activity(), SensorEventListener {
     companion object {
         private const val ASSET_HOST = "appassets.androidplatform.net"
         private const val PANEL_ORIGIN = "http://$ASSET_HOST"
+        // The page the app shows: PhoneDock (clock, media, PC stats, Claude sessions). "index.html" brings back the
+        // PhoneBox widget panel designed in Settings.
+        // the page the app opens: "index.html" (the PhoneBox panel) or "dock/index.html" (PhoneDock), set by the build flavor
+        private val PANEL_PAGE = BuildConfig.PANEL_PAGE
+        private const val FILE_CHOOSER_REQUEST = 4207
         private const val STORAGE_MOVED = "storage-moved-to-http"
         private const val STORAGE_MOVE_FAILED = "storage-move-to-http-failed"
         private const val MOVED_KEYS = "phonebox-storage-move-done"

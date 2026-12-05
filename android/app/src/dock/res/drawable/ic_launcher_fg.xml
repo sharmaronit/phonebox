@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- PhoneDock: a dashboard with a rail of coloured app icons beside two glass tiles -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <!-- rail icons -->
+    <path android:pathData="M33,38h8a3,3 0,0 1,3 3v0a3,3 0,0 1,-3 3h-8a3,3 0,0 1,-3 -3v0a3,3 0,0 1,3 -3z" android:fillColor="#0A84FF" />
+    <path android:pathData="M33,51h8a3,3 0,0 1,3 3v0a3,3 0,0 1,-3 3h-8a3,3 0,0 1,-3 -3v0a3,3 0,0 1,3 -3z" android:fillColor="#30D158" />
+    <path android:pathData="M33,64h8a3,3 0,0 1,3 3v0a3,3 0,0 1,-3 3h-8a3,3 0,0 1,-3 -3v0a3,3 0,0 1,3 -3z" android:fillColor="#FF9F0A" />
+    <!-- big tile -->
+    <path android:pathData="M53,36h10a5,5 0,0 1,5 5v26a5,5 0,0 1,-5 5h-10a5,5 0,0 1,-5 -5v-26a5,5 0,0 1,5 -5z" android:fillColor="#F4F5F7" />
+    <!-- small tiles -->
+    <path android:pathData="M76,36h1a5,5 0,0 1,5 5v8a5,5 0,0 1,-5 5h-1a5,5 0,0 1,-5 -5v-8a5,5 0,0 1,5 -5z" android:fillColor="#FF375F" />
+    <path android:pathData="M76,57h1a5,5 0,0 1,5 5v5a5,5 0,0 1,-5 5h-1a5,5 0,0 1,-5 -5v-5a5,5 0,0 1,5 -5z" android:fillColor="#BF5AF2" />
+</vector>

@@ -38,6 +38,14 @@ def panel_html(relay=False):
     return html.replace(tag, demo_tag(panel=True, relay=relay) + tag)
 
 
+def dock_html(relay=False):
+    """PhoneDock (www/dock/index.html) with the demo API loaded first, served at /dock/ next to /panel/."""
+    html = (WWW / 'dock' / 'index.html').read_text(encoding='utf-8')
+    tag = '<script type="module" src="dock.js"></script>'
+    assert tag in html
+    return html.replace(tag, demo_tag(panel=True, relay=relay) + tag)
+
+
 def settings_html(relay=False):
     """The real settings page with the demo API loaded before its script."""
     html = (AGENT / 'settings.html').read_text(encoding='utf-8')
@@ -57,6 +65,13 @@ def build(out):
     shutil.copytree(WWW, out / 'panel', dirs_exist_ok=True, ignore=shutil.ignore_patterns('index.html'))
     (out / 'panel' / 'index.html').write_text(panel_html(), encoding='utf-8')
     (out / 'settings' / 'index.html').write_text(settings_html(), encoding='utf-8')
+    (out / 'dock').mkdir()
+    for f in (WWW / 'dock').iterdir():
+        if f.is_dir(): shutil.copytree(f, out / 'dock' / f.name)  # wallpapers/
+        elif f.name != 'index.html': shutil.copy(f, out / 'dock' / f.name)
+    (out / 'dock' / 'index.html').write_text(dock_html(), encoding='utf-8')
+    # PhoneDock's font, at the same ../fonts/ path as in the app
+    shutil.copytree(WWW / 'fonts', out / 'fonts', dirs_exist_ok=True)
     # the target of the pairing QR code (Settings › Wi-Fi › Pair a phone over Wi-Fi): hands the link to the app
     (out / 'pair').mkdir()
     shutil.copy(PAGES / 'pair.html', out / 'pair' / 'index.html')

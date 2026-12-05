@@ -560,6 +560,7 @@ window.PhoneBoxLocaleData = Object.assign(window.PhoneBoxLocaleData || {}, {
       "s.display.eInk": "Ecran cu cerneală electronică",
       "s.display.theme.instrument": "Instrument",
       "s.display.theme.terminal": "Terminal",
+      "s.display.theme.glass": "Sticlă",
       "s.display.accent": "Culoare de accent",
       "s.display.artTint": "Colorează fundalul după coperta albumului",
       "s.display.orientation": "Orientare",

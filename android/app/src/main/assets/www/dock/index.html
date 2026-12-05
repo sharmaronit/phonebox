@@ -1,0 +1,253 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<meta name="color-scheme" content="dark">
+<title>PhoneDock</title>
+<link rel="preload" href="../fonts/Geist-Variable.woff2" as="font" type="font/woff2" crossorigin>
+<link rel="stylesheet" href="dock.css">
+</head>
+<body>
+<!-- the wallpaper, and a dim layer that keeps white type readable on a bright picture -->
+<div id="wall" aria-hidden="true"></div>
+<div id="dim" aria-hidden="true"></div>
+
+<div id="app">
+  <!-- the rail (liquid glass): the time, the link to the computer, one icon per page, and settings -->
+  <nav id="rail" class="glass" aria-label="Pages">
+    <div class="r-top">
+      <div class="r-time">--:--</div>
+      <div id="link" class="link" title="Connecting"><i class="dot"></i></div>
+    </div>
+    <div id="r-apps" class="r-apps"></div>
+    <button id="r-settings" class="nav" aria-label="Settings" data-g="gear"></button>
+  </nav>
+
+  <!-- pages side by side; swiping snaps from one to the next -->
+  <main id="pager">
+
+    <!-- Home: Now Playing, the computer, Claude -->
+    <section class="page" data-page="home" data-name="Home" data-g="home" data-c="c-blue">
+      <div id="dock">
+        <div class="col-l">
+          <!-- Now Playing, compact: the cover (with the playing app's logo on its corner), the track, the controls -->
+          <section id="media" class="card player mini">
+            <div class="art-bg" aria-hidden="true"><img class="art" alt=""></div>
+            <div class="np">
+              <div class="art-wrap"><img class="art" alt=""><div class="art-empty"><i data-g="music"></i></div><i class="m-logo" aria-hidden="true"></i></div>
+              <div class="track">
+                <div class="m-title title">Nothing playing</div>
+                <div class="m-artist sub2"></div>
+              </div>
+            </div>
+            <div class="progress"><div class="bar seek"><i class="m-bar"></i></div><div class="times"><span class="m-pos"></span><span class="m-dur"></span></div></div>
+            <div class="controls">
+              <button class="ctl" data-act="prev" aria-label="Previous"><i data-g="prev"></i></button>
+              <button class="ctl play" data-act="playpause" aria-label="Play or pause"><i class="i-play" data-g="play"></i><i class="i-pause" data-g="pause"></i></button>
+              <button class="ctl" data-act="next" aria-label="Next"><i data-g="next"></i></button>
+            </div>
+          </section>
+
+          <section id="wxmini" class="card">
+            <header class="t-head"><i class="badge" data-g="cloud"></i><span>Weather</span><span id="hw-city" class="meta"></span></header>
+            <div class="hw-now"><i class="wx-ico" id="hw-ico"></i><b id="hw-temp">–</b><span id="hw-desc" class="sub2"></span></div>
+            <ul id="hw-days" class="hw-days"></ul>
+          </section>
+        </div>
+
+        <div class="col-r">
+          <section id="stats" class="card">
+            <header class="t-head"><i class="badge" data-g="pc"></i><span id="host">Computer</span><span id="h-up" class="meta"></span></header>
+            <div class="cells">
+              <div class="stat" data-k="cpu"><span class="label">CPU</span><b class="val">--</b><span class="sub"></span><svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><path class="sa"/><path class="sl"/></svg></div>
+              <div class="stat" data-k="gpu"><span class="label">GPU</span><b class="val">--</b><span class="sub"></span><svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><path class="sa"/><path class="sl"/></svg></div>
+              <div class="stat" data-k="ram"><span class="label">Memory</span><b class="val">--</b><span class="sub"></span><svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><path class="sa"/><path class="sl"/></svg></div>
+              <div class="stat" data-k="net"><span class="label">Network</span><b class="val">--</b><span class="sub"></span><svg class="spark" viewBox="0 0 60 20" preserveAspectRatio="none"><path class="sa"/><path class="sl"/></svg></div>
+            </div>
+          </section>
+
+          <section id="claude" class="card">
+            <header class="t-head"><i class="badge logo" data-b="claude"></i><span>Claude</span><span id="c-plan" class="meta"></span></header>
+            <div id="c-limits" class="limits duo"></div>
+            <ul id="sessions" class="list"></ul>
+            <div id="s-empty" class="empty">No Claude Code sessions running</div>
+            <!-- the other things worth a glance: Codex's limits, and what waits on GitHub -->
+            <div class="hx-box">
+              <button id="hx-codex" class="hx" data-go="agents"><i class="badge logo" id="hx-codex-logo"></i><b>Codex</b><span id="hx-codex-lims" class="hx-items"></span></button>
+              <button id="hx-gh" class="hx" data-go="github"><i class="badge logo" data-b="github"></i><b>GitHub</b><span class="hx-items"><span><b id="hx-revs">–</b> reviews</span><span><b id="hx-prs">–</b> PRs</span><span><b id="hx-notes">–</b> notifications</span></span></button>
+            </div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- Agents: every coding session and every AI provider's limits -->
+    <section class="page" data-page="agents" data-name="Agents" data-g="agents" data-c="c-purple">
+      <div class="sheet-page two-col">
+        <div class="col stack">
+          <section class="card" id="w-card">
+            <header class="t-head"><i class="badge" data-g="terminal"></i><span>Sessions</span><span id="w-count" class="meta"></span></header>
+            <ul id="all-sessions" class="list"></ul>
+            <div id="w-empty" class="empty" hidden>No coding sessions running</div>
+          </section>
+        </div>
+        <div class="col stack">
+          <section class="card" id="u-card">
+            <header class="t-head"><i class="badge" data-g="gauge"></i><span>Usage</span><span id="u-updated" class="meta"></span></header>
+            <div id="providers" class="providers"></div>
+            <div id="u-empty" class="empty" hidden>No AI usage to show</div>
+          </section>
+        </div>
+      </div>
+    </section>
+
+    <!-- GitHub: the contribution graph, and what needs you -->
+    <section class="page" data-page="github" data-name="GitHub" data-g="github" data-c="c-gray">
+      <div class="sheet-page gh-page">
+        <section class="card" id="gh-cal-card">
+          <header class="t-head"><i class="badge logo" data-b="github"></i><span>Contributions</span><span id="gh-total" class="meta"></span></header>
+          <div class="gh-graph"><div id="gh-months" class="gh-months"></div><div id="gh-cal" class="gh-cal"></div></div>
+          <div class="gh-stats">
+            <div><b id="gs-week">–</b><span>this week</span></div>
+            <div><b id="gs-streak">–</b><span>day streak</span></div>
+            <div><b id="gs-long">–</b><span>longest streak</span></div>
+            <div><b id="gs-best">–</b><span>best day</span></div>
+          </div>
+          <div id="gh-cal-msg" class="empty" hidden></div>
+        </section>
+        <section class="card" id="github">
+            <header class="t-head"><i class="badge logo" data-b="github"></i><span>GitHub</span><span id="gh-user" class="meta"></span></header>
+            <div class="gh-nums">
+              <div><b id="gh-revs">–</b><span>reviews</span></div>
+              <div><b id="gh-mine">–</b><span>my PRs</span></div>
+              <div><b id="gh-notes">–</b><span>notifications</span></div>
+            </div>
+            <ul id="gh-list" class="list"></ul>
+            <div id="gh-msg" class="empty" hidden></div>
+          </section>
+      </div>
+    </section>
+
+    <!-- System: history charts and meters -->
+    <section class="page" data-page="system" data-name="System" data-g="chart" data-c="c-green">
+      <div class="sheet-page sys">
+        <section class="card chart" data-c="cpu"><header class="t-head"><i class="badge" data-g="chip"></i><span>CPU</span><b class="c-val"></b></header><span class="c-sub"></span><svg viewBox="0 0 120 40" preserveAspectRatio="none"><path class="area"/><path class="line"/></svg></section>
+        <section class="card chart" data-c="gpu"><header class="t-head"><i class="badge" data-g="gpu"></i><span>GPU</span><b class="c-val"></b></header><span class="c-sub"></span><svg viewBox="0 0 120 40" preserveAspectRatio="none"><path class="area"/><path class="line"/></svg></section>
+        <section class="card meters"><header class="t-head"><i class="badge" data-g="disk"></i><span>Resources</span><span id="uptime" class="meta"></span></header><div id="meters"></div></section>
+        <section class="card chart" data-c="net"><header class="t-head"><i class="badge" data-g="net"></i><span>Network</span><b class="c-val"></b></header><span class="c-sub"></span><svg viewBox="0 0 120 40" preserveAspectRatio="none"><path class="area"/><path class="line"/><path class="line2"/></svg></section>
+      </div>
+    </section>
+
+    <!-- Processes -->
+    <section class="page" data-page="procs" data-name="Processes" data-g="cpu" data-c="c-indigo">
+      <div class="sheet-page">
+        <section class="card procs-card">
+          <header class="t-head">
+            <i class="badge" data-g="cpu"></i><span>Processes</span><span id="p-total" class="meta"></span>
+            <span class="seg p-sort" role="tablist"><button data-sort="cpu" class="on">CPU</button><button data-sort="mem">Memory</button></span>
+            <button id="p-all" class="pill" aria-pressed="false">Show system</button>
+          </header>
+          <ul id="procs" class="list procs"></ul>
+          <div id="p-msg" class="empty">Loading…</div>
+          <div class="p-hint">Tap a program to end it</div>
+        </section>
+      </div>
+    </section>
+
+    <!-- Shortcuts: a CarPlay-style app grid -->
+    <section class="page" data-page="keys" data-name="Shortcuts" data-g="bolt" data-c="c-teal">
+      <div class="sheet-page keys-page">
+        <div id="keys" class="keys"></div>
+        <div id="k-empty" class="empty" hidden>No shortcuts set up on the computer</div>
+      </div>
+    </section>
+
+    <!-- Music and weather -->
+    <section class="page" data-page="music" data-name="Music" data-g="music" data-c="c-pink">
+      <div class="sheet-page music">
+        <section class="card player big">
+          <div class="art-bg" aria-hidden="true"><img class="art" alt=""></div>
+          <div class="art-wrap"><img class="art" alt=""><div class="art-empty"><i data-g="music"></i></div></div>
+          <div class="side">
+            <div class="track">
+              <div class="m-src"><i class="m-logo" aria-hidden="true"></i><span class="m-app meta-s"></span></div>
+              <div class="m-title title">Nothing playing</div>
+              <div class="m-artist sub2"></div>
+            </div>
+            <div class="progress"><div class="bar seek"><i class="m-bar"></i></div><div class="times"><span class="m-pos"></span><span class="m-dur"></span></div></div>
+            <div class="controls">
+              <button class="ctl" data-act="prev" aria-label="Previous"><i data-g="prev"></i></button>
+              <button class="ctl play" data-act="playpause" aria-label="Play or pause"><i class="i-play" data-g="play"></i><i class="i-pause" data-g="pause"></i></button>
+              <button class="ctl" data-act="next" aria-label="Next"><i data-g="next"></i></button>
+            </div>
+          </div>
+        </section>
+        <section class="card wx">
+          <header class="t-head"><i class="badge" data-g="cloud"></i><span>Weather</span><span id="wx-city" class="meta"></span></header>
+          <div class="wx-now">
+            <i class="wx-ico" id="wx-ico"></i>
+            <div><b id="wx-temp">–</b><div id="wx-desc" class="sub2"></div></div>
+          </div>
+          <ul id="wx-days"></ul>
+        </section>
+        <!-- synced lyrics (LRCLIB), in the weather's place while a song has them -->
+        <section class="card lyr" id="lyr" hidden>
+          <header class="t-head"><i class="badge" data-g="k-note"></i><span>Lyrics</span><span class="meta">LRCLIB</span></header>
+          <div class="lyr-view" id="lyr-view"><ul id="lyr-lines"></ul></div>
+        </section>
+      </div>
+    </section>
+  </main>
+</div>
+
+<!-- settings: the glass and the wallpaper -->
+<div id="settings" class="overlay" hidden>
+  <div class="sheet glass">
+    <header class="t-head"><i class="badge" data-g="gear"></i><span>Settings</span><button id="set-close" class="x" aria-label="Close">Done</button></header>
+    <div class="set-row"><span>Glass</span><span id="glass-seg" class="seg"><button data-glass="liquid">Liquid</button><button data-glass="frost">Frosted</button></span></div>
+    <div class="set-row"><span>Clock when idle</span><span id="clock-seg" class="seg"><button data-ck="0">Off</button><button data-ck="2">2 min</button><button data-ck="5">5 min</button><button data-ck="10">10 min</button></span></div>
+    <div class="set-row"><span>Lyrics</span><span id="lyr-seg" class="seg"><button data-lyr="on">On</button><button data-lyr="off">Off</button></span></div>
+    <div id="walls" class="walls"></div>
+    <label class="w-pick">
+      <input id="w-file" type="file" accept="image/*">
+      <i class="r-ico" data-g="photo"></i><span>Choose a photo from this phone</span>
+    </label>
+  </div>
+</div>
+
+<!-- a Claude Code permission prompt: answered here, or in the terminal when the time runs out -->
+<div id="ask" class="overlay" hidden>
+  <div class="sheet glass">
+    <div class="a-head"><span id="a-source"></span><span id="a-project"></span></div>
+    <div id="a-tool" class="a-tool"></div>
+    <div id="a-desc" class="sub2"></div>
+    <div id="a-risk" class="a-risk" hidden>High-risk operation</div>
+    <pre id="a-detail" class="a-detail"></pre>
+    <div class="a-foot">
+      <span id="a-time" class="meta-s"></span>
+      <button id="a-deny" class="btn deny">Deny</button>
+      <button id="a-allow" class="btn allow">Allow</button>
+    </div>
+  </div>
+</div>
+
+<!-- the clock: after a while untouched (Settings), or a tap on the time; a tap anywhere returns -->
+<div id="clock" class="clock" hidden>
+  <div class="ck-in" id="ck-in">
+    <div class="ck-time" id="ck-time"></div>
+    <div class="ck-date" id="ck-date"></div>
+    <div class="ck-row">
+      <span id="ck-wx" class="ck-item"></span>
+      <span id="ck-claude" class="ck-item"></span>
+    </div>
+    <div class="ck-np" id="ck-np"></div>
+    <div class="ck-lyr" id="ck-lyr"></div>
+  </div>
+</div>
+
+<div id="toast" class="toast" hidden></div>
+
+<script type="module" src="dock.js"></script>
+</body>
+</html>
