@@ -224,9 +224,17 @@
     <div id="a-desc" class="sub2"></div>
     <div id="a-risk" class="a-risk" hidden>High-risk operation</div>
     <pre id="a-detail" class="a-detail"></pre>
+    <!-- a question: one button per choice, and a typed answer when the agent takes one -->
+    <div id="a-opts" class="a-opts" hidden></div>
+    <form id="a-typed" class="a-typed" hidden>
+      <input id="a-input" type="text" maxlength="500" placeholder="Type an answer" autocomplete="off" enterkeyhint="send">
+      <button class="btn allow" type="submit">Send</button>
+    </form>
     <div class="a-foot">
       <span id="a-time" class="meta-s"></span>
+      <button id="a-skip" class="btn ghost" hidden>Got it</button>
       <button id="a-deny" class="btn deny">Deny</button>
+      <button id="a-always" class="btn ghost" hidden>Always</button>
       <button id="a-allow" class="btn allow">Allow</button>
     </div>
   </div>

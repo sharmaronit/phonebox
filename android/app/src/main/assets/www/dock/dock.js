@@ -1191,7 +1191,9 @@ window.addEventListener('pagehide', () => brightness(-1));
 // ------------------------------------------------------------------ wallpaper
 // Kept on this phone (localStorage): a built-in picture, the computer's wallpaper (Settings › Display on the PC), or a
 // photo picked here, scaled down and stored as a JPEG data URL.
-const WALLS = [['dunes', 'Dunes'], ['ribbons', 'Ribbons'], ['orbit', 'Orbit'], ['aurora', 'Aurora'], ['midnight', 'Midnight'], ['graphite', 'Graphite'], ['ember', 'Ember'], ['lagoon', 'Lagoon'], ['bloom', 'Bloom']];
+const WALLS = [['dunes', 'Dunes'], ['ribbons', 'Ribbons'], ['orbit', 'Orbit'], ['aurora', 'Aurora'], ['midnight', 'Midnight'], ['graphite', 'Graphite'], ['ember', 'Ember'], ['lagoon', 'Lagoon'], ['bloom', 'Bloom'],
+  // minimal abstracts
+  ['fold', 'Fold'], ['tide', 'Tide'], ['dawn', 'Dawn'], ['slate', 'Slate'], ['haze', 'Haze'], ['halo', 'Halo'], ['petal', 'Petal'], ['silk', 'Silk']];
 function wallChoice() {
   try { return JSON.parse(localStorage.getItem('dock.wall') || 'null') || { kind: 'builtin', id: 'dunes' }; } catch (_) { return { kind: 'builtin', id: 'dunes' }; }
 }
@@ -1222,7 +1224,12 @@ function renderWalls() {
   if (cfg && cfg.wallpaperRev != null) tile('From computer', wallUrl({ kind: 'computer' }), { kind: 'computer' });
   if (localStorage.getItem('dock.wall.photo')) tile('My photo', localStorage.getItem('dock.wall.photo'), { kind: 'photo' });
 }
-$('r-settings').addEventListener('click', () => { renderWalls(); $('settings').hidden = false; lensAll(); });
+$('r-settings').addEventListener('click', () => {
+  renderWalls(); $('settings').hidden = false; lensAll();
+  // the strip opens at the wallpaper in use
+  const on = $('walls').querySelector('.w-tile.on');
+  if (on) $('walls').scrollLeft = Math.max(0, on.offsetLeft - 40);
+});
 $('set-close').addEventListener('click', () => { $('settings').hidden = true; });
 $('settings').addEventListener('click', (e) => { if (e.target === $('settings')) $('settings').hidden = true; });
 $('w-file').addEventListener('change', (e) => {
@@ -1255,43 +1262,89 @@ applyWall();
 // ------------------------------------------------------------------ permission prompts
 let asking = null;             // the item on screen
 const answered = new Set();    // decided here: kept off the screen even if a poll still lists it
+// The agent's clock can differ from the phone's: its times are read against its own "now".
+let agentSkew = 0, askTimer = 0, riskArmed = false;
+const agentNow = () => Date.now() + agentSkew;
 function applyApprovals(r) {
-  const items = (r && Array.isArray(r.items) ? r.items : []).filter((a) => !answered.has(a.id) && (!a.expiresAt || a.expiresAt > Date.now()));
+  if (r && r.now) agentSkew = r.now - Date.now();
+  const items = (r && Array.isArray(r.items) ? r.items : []).filter((a) => !answered.has(a.id) && (!a.expiresAt || a.expiresAt > agentNow()));
   const next = items[0] || null;
-  if (!next) { asking = null; $('ask').hidden = true; return; }
+  if (!next) { closeAsk(); return; }
   if (asking && asking.id === next.id) return;
   asking = next;
+  riskArmed = false;
+  const question = next.kind === 'question';
+  const opts = question && Array.isArray(next.options) ? next.options : [];
   $('a-source').textContent = next.source || 'Claude Code';
   $('a-project').textContent = next.project || '';
-  $('a-tool').textContent = next.tool || 'Permission';
+  $('a-tool').textContent = next.tool || (question ? 'Question' : 'Permission');
   $('a-desc').textContent = next.description || '';
   $('a-risk').hidden = !next.highRisk;
   $('a-detail').textContent = next.detail || '';
-  $('a-allow').disabled = $('a-deny').disabled = false;
+  // a permission: Allow / Deny (and Always when the agent offers it); a question: its choices, a typed answer, or Got it
+  $('a-allow').hidden = $('a-deny').hidden = question;
+  $('a-allow').classList.remove('confirm');
+  $('a-allow').textContent = 'Allow';
+  $('a-always').hidden = question || !next.always;
+  const box = clear($('a-opts'));
+  opts.forEach((o) => {
+    const b = h('button', 'a-opt', h('b', null, o.label || o.value), o.description ? h('span', null, o.description) : null);
+    b.addEventListener('click', () => decide('answer', o.value));
+    box.appendChild(b);
+  });
+  box.hidden = !opts.length;
+  $('a-typed').hidden = !(question && next.custom);
+  $('a-input').value = '';
+  $('a-skip').hidden = !(question && (next.reply || (!opts.length && !next.custom)));
+  $('a-skip').textContent = next.reply ? 'Done' : 'Got it';
+  $$('#ask .btn').forEach((b) => { b.disabled = false; });
   $('ask').hidden = false;
   hideClock();
   lensAll();
+  clearTimeout(askTimer);
   countdown();
+}
+function closeAsk() {
+  asking = null;
+  clearTimeout(askTimer);
+  if (document.activeElement === $('a-input')) $('a-input').blur();
+  $('ask').hidden = true;
 }
 function countdown() {
   if (!asking) return;
-  const left = asking.expiresAt ? asking.expiresAt - Date.now() : null;
-  if (left != null && left <= 0) { answered.add(asking.id); asking = null; $('ask').hidden = true; return; }
-  $('a-time').textContent = left == null ? '' : 'otherwise asked in the terminal in ' + fmtTime(left);
-  setTimeout(countdown, 1000);
+  const left = asking.expiresAt ? asking.expiresAt - agentNow() : null;
+  if (left != null && left <= 0) { answered.add(asking.id); closeAsk(); return; }
+  $('a-time').textContent = left == null ? '' : 'or in the terminal · ' + fmtTime(left);
+  // Always unlocks after the agent's short wait (it checks the time itself too)
+  const wait = asking.always && asking.alwaysNotBefore ? asking.alwaysNotBefore - agentNow() : 0;
+  $('a-always').disabled = wait > 0;
+  $('a-always').textContent = wait > 0 ? 'Always · ' + Math.ceil(wait / 1000) : 'Always';
+  askTimer = setTimeout(countdown, 500);
 }
-function decide(decision) {
+function decide(decision, value) {
   if (!asking) return;
   const a = asking;
   answered.add(a.id);
-  asking = null;
-  $('ask').hidden = true;
-  api(`/approvals/${encodeURIComponent(a.id)}?decision=${decision}`, 'POST', 4000)
-    .catch(() => { answered.delete(a.id); })   // not delivered: the next poll shows it again
+  closeAsk();
+  const q = `/approvals/${encodeURIComponent(a.id)}?decision=${encodeURIComponent(decision)}` + (value != null ? '&value=' + encodeURIComponent(value) : '');
+  api(q, 'POST', 4000)
+    .then(() => toast(decision === 'deny' ? 'Denied' : decision === 'skip' ? 'Left for the terminal' : 'Sent to ' + (a.source || 'Claude Code')))
+    .catch(() => { answered.delete(a.id); toast('Not delivered, try again'); })   // the next poll shows it again
     .then(() => api('/approvals').then(applyApprovals).catch(() => {}));
 }
-$('a-allow').addEventListener('click', () => decide('allow'));
+// a high-risk request takes a second tap on Allow
+$('a-allow').addEventListener('click', () => {
+  if (asking && asking.highRisk && !riskArmed) { riskArmed = true; $('a-allow').classList.add('confirm'); $('a-allow').textContent = 'Tap again'; return; }
+  decide('allow');
+});
 $('a-deny').addEventListener('click', () => decide('deny'));
+$('a-always').addEventListener('click', () => decide('always'));
+$('a-skip').addEventListener('click', () => decide('skip'));
+$('a-typed').addEventListener('submit', (e) => {
+  e.preventDefault();
+  const v = $('a-input').value.trim();
+  if (v) decide('answer', v);
+});
 
 // ------------------------------------------------------------------ start
 onPage();

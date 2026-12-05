@@ -23,7 +23,11 @@ The original PhoneBox README is in [README-PhoneBox.md](README-PhoneBox.md).
 | **Shortcuts** | The shortcuts set up in PhoneBox, as an app grid with real app icons |
 | **Music** | A large player with synced lyrics, or the week's weather when a song has none |
 
-When a Claude Code session asks for permission, you can allow or deny it from the phone.
+When Claude Code or Codex asks for permission, you can allow or deny it from the phone, and pick an answer when
+Claude asks a multiple-choice question (or type one). This needs PhoneBox's hooks: in the PhoneBox settings, install the
+Claude Code and Codex hooks under **General**, and turn on answering Claude Code's questions on the phone.
+
+Settings has 17 wallpapers, including minimal abstracts, or a photo from the phone.
 
 The **clock** appears after a few idle minutes (or when you tap the time). It's black, so it keeps the screen dim, and
 from 10 pm to 6 am it turns red at the lowest brightness so it works as a bedside clock.
